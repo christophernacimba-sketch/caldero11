@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Control Electroválvula BLE</title>
+
+<style>
+body{
+    font-family: Arial, Helvetica, sans-serif;
+    background:#f4f6f8;
+    text-align:center;
+    padding:40px;
+}
+
+h1,h2,h3{
+    margin:5px;
+}
+
+.card{
+    background:white;
+    padding:30px;
+    border-radius:12px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.15);
+    max-width:500px;
+    margin:auto;
+}
+
+.led{
+    width:90px;
+    height:90px;
+    border-radius:50%;
+    margin:15px auto;
+    background:gray;
+    transition:0.3s;
+}
+
+.verde{
+    background:#00ff00;
+    box-shadow:0 0 25px #00ff00;
+}
+
+.rojo{
+    background:#ff2b2b;
+    box-shadow:0 0 25px #ff2b2b;
+}
+
+button{
+    padding:12px 20px;
+    border:none;
+    border-radius:8px;
+    font-size:16px;
+    cursor:pointer;
+    margin:8px;
+}
+
+.conectar{ background:#1976d2; color:white; }
+.desconectar{ background:#c62828; color:white; }
+
+.estado{
+    font-weight:bold;
+    margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+    <h2>AUTOMATIZACION E INSTRUMENTACION</h2>
+    <h3>CONTROL ELECTROVALVULA</h3>
+    <h4>INDICADORES VISUALES SOLICITADOS</h4>
+
+    <hr><br>
+
+    <h3>Estado de la Válvula (PIN 27)</h3>
+
+    <div id="led" class="led"></div>
+    <p id="textoEstado">SIN CONEXIÓN</p>
+
+    <hr><br>
+
+    <button class="conectar" onclick="conectarBLE()">Conectar Bluetooth</button>
+    <button class="desconectar" onclick="desconectarBLE()">Desconectar</button>
+
+    <p class="estado" id="estadoBLE">Desconectado</p>
+
+</div>
+
+
+<script>
+
+let device, characteristic;
+
+const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const TX_UUID      = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+const led = document.getElementById("led");
+const textoEstado = document.getElementById("textoEstado");
+const estadoBLE = document.getElementById("estadoBLE");
+
+
+async function conectarBLE(){
+    try{
+        device = await navigator.bluetooth.requestDevice({
+            filters:[{ name:"ESP32_VALVULA" }],
+            optionalServices:[SERVICE_UUID]
+        });
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        characteristic = await service.getCharacteristic(TX_UUID);
+
+        await characteristic.startNotifications();
+        characteristic.addEventListener('characteristicvaluechanged', recibirDato);
+
+        estadoBLE.innerText = "Conectado";
+        estadoBLE.style.color = "green";
+
+    }catch(error){
+        alert("Error conexión: " + error);
+    }
+}
+
+
+function recibirDato(event){
+
+    let value = new TextDecoder().decode(event.target.value);
+
+    console.log(value);
+
+    if(value.includes("ON")){
+        led.className = "led verde";
+        textoEstado.innerText = "VALVULA ACTIVADA";
+    }
+    else{
+        led.className = "led rojo";
+        textoEstado.innerText = "VALVULA DESACTIVADA";
+    }
+}
+
+
+function desconectarBLE(){
+    if(device && device.gatt.connected){
+        device.gatt.disconnect();
+    }
+
+    estadoBLE.innerText = "Desconectado";
+    estadoBLE.style.color = "red";
+
+    led.className = "led";
+    textoEstado.innerText = "SIN CONEXIÓN";
+}
+
+</script>
+
+</body>
+</html>
